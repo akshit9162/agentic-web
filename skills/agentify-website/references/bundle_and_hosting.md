@@ -322,6 +322,11 @@ policies it allows, add the runtime's one, `agentify-website`:
 Content-Security-Policy: require-trusted-types-for 'script'; trusted-types agentify-website
 ```
 
+Site code that writes or parses HTML uses the same policy: pass the HTML through
+`trustedHtml` from `runtime/trusted-types.js`, as the bridge template's `readPage` does.
+Import it by that one URL, such as `../runtime/trusted-types.js` from `js/` or `bridge/`,
+with no `?v=` query: a second copy of the module cannot create the policy again.
+
 ## Paying for visitors' model calls
 
 By default, each visitor pays for the chat's model calls with their own key. The site can
@@ -386,7 +391,7 @@ such as the [NANDA Index](https://nandaindex.org/) and the
 which takes pull requests. Both publish the site, so leave them to the user or ask first.
 
 Other agent sites can call this network. They run it in their own visitor's browser, on
-that visitor's key, and get no `website_*` tools. See `linking.md`.
+that visitor's key, and get only the actions this site's bridge shares. See `linking.md`.
 
 - **Network URL.** The network's address is the folder that holds `agent-manifest.json`,
   then the network name, for example `https://pizza.example/little_oven_assistant` (spec

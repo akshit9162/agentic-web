@@ -15,14 +15,15 @@ import { FakeSites } from "./fake_sites.mjs";
  */
 class CheckTest {
   /**
-   * Sites where the caller's front agent calls the partner once, then answers.
+   * Sites where the caller's front agent calls the partner, then answers.
    *
+   * :param calls: The front agent's tool calls, one partner call by default.
    * :return: The fake sites.
    */
-  static sites() {
+  static sites(calls = [FakeSites.PARTNER_TOOL]) {
     const caller = FakeSites.network({llm_config: {model_name: "test-model"}}, [FakeSites.agent("caller_front", [FakeSites.PARTNER_URL], {})]);
     const partner = FakeSites.network({}, [FakeSites.agent("partner_front", [], {})]);
-    return new FakeSites(caller, partner, {caller_front: [FakeSites.PARTNER_TOOL]});
+    return new FakeSites(caller, partner, {caller_front: calls});
   }
 
   /**
@@ -85,6 +86,26 @@ class CheckTest {
     const refused = engine.trace.export().events.filter((event) => event.kind === "check_refused");
     assert.equal(refused.length, 1);
     assert.equal(refused[0].reason, "partner.test is not on this page's list");
+  }
+
+  /**
+   * A call a check refused does not use up the partner's one call per message, as with a
+   * call the visitor declined. When the check allows the next call, it runs.
+   */
+  static async testRefusalGivesThePlaceBack() {
+    const sites = CheckTest.sites([FakeSites.PARTNER_TOOL, FakeSites.PARTNER_TOOL]);
+    let asked = 0;
+    const {engine, cards} = await CheckTest.runTurn(sites, [{
+      beforePeer() {
+        asked += 1;
+        if (asked === 1) throw new Error("not yet");
+      },
+    }]);
+    assert.equal(asked, 2);
+    assert.equal(cards.length, 1);
+    const skips = engine.trace.export().events.filter((event) => event.kind === "composition_limit");
+    assert.deepEqual(skips, [], "The refused call used up the partner's one call.");
+    assert.equal(sites.calls("partner_front"), 1, "The call the check allowed did not run.");
   }
 
   /**
@@ -209,6 +230,7 @@ class CheckTest {
 
 test("a beforePeer refusal shows no card and never contacts the partner", CheckTest.testRefusalNeverContactsThePartner);
 test("with every check allowing, the card is shown and the partner runs", CheckTest.testAllowedPartnerRunsAsBefore);
+test("a refused call does not use up the partner's one call", CheckTest.testRefusalGivesThePlaceBack);
 test("beforePeer runs even after the visitor chose always", CheckTest.testChecksRunAfterAlways);
 test("the function addCheck returns removes the check", CheckTest.testRemoveCheck);
 test("a beforeAction refusal starts nothing and skips the dialog", CheckTest.testActionRefusal);

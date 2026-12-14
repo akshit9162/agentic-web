@@ -2,16 +2,20 @@
 // bridge/agent-manifest.json loads this module in the bridge frame, which has no tour
 // page. So it reads the tour data and a fresh trip book, and fetches the page's HTML for
 // its facts. Each read has the name the page's own action has (site-actions.js), so the
-// network's instructions fit both. The booking is in booking-window.js.
+// network's instructions fit both. The booking is in booking-window.js, and the cancel of
+// a booking made from a chat is in cancel-window.js.
 import { BookingWindow } from "./booking-window.js";
+import { CancelWindow } from "./cancel-window.js";
 import { GoodToKnow } from "../js/good-to-know.js";
 import { ToursPage } from "../js/tours-page.js";
 import { TripBook } from "../js/trip-book.js";
+// Parsing a page needs the runtime's Trusted Types policy where the site turns them on.
+import { trustedHtml } from "../runtime/trusted-types.js";
 
 /**
  * Shares three reads with the partner sites that call this site's network: the tours with
  * today's date and the page's facts, the departures on a date, and the Good to know page.
- * It also shares a booking with the guesthouse.
+ * It also shares a booking with the guesthouse, and the cancel of a trip booked that way.
  *
  * A partner's agent calls them from the partner's page. Each read runs here, in a hidden
  * frame on this site's origin. The booking runs in a window on this site, where the
@@ -45,6 +49,7 @@ class BridgeActions {
     actions.register(BridgeActions.goodToKnowAction());
     actions.register(BridgeActions.departuresAction());
     actions.register(BookingWindow.definition());
+    actions.register(CancelWindow.definition());
   }
 
   /**
@@ -186,7 +191,7 @@ class BridgeActions {
     if (!response.ok) {
       throw new Error(`The site's page answered ${response.status}.`);
     }
-    const page = new DOMParser().parseFromString(await response.text(), "text/html");
+    const page = new DOMParser().parseFromString(trustedHtml(await response.text()), "text/html");
     // A parsed page resolves links against this frame's address. A base element makes
     // them resolve against the page's own address, as they do on the page.
     const base = page.createElement("base");

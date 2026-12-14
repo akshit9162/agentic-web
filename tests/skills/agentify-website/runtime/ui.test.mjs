@@ -71,13 +71,21 @@ class SettingsPanelTest {
   }
 
   /**
-   * A Google AI Studio key fills in Gemini under the name Google's model list uses. The
-   * panel checks the model against that list, so a name without "models/" is refused.
+   * A Google AI Studio key fills in Gemini under the name Google's model list uses.
    */
   static testGoogleKey() {
     const provider = providerForApiKey(SettingsPanelTest.fakeKey("AIza"));
     assert.equal(provider?.name, "Google AI Studio");
     assert.equal(provider.router, "https://generativelanguage.googleapis.com/v1beta/openai");
+    assert.equal(provider.model, "models/gemini-3.8-flash");
+  }
+
+  /**
+   * A key in the "AQ." format AI Studio now creates fills in Google AI Studio too.
+   */
+  static testNewGoogleKey() {
+    const provider = providerForApiKey(SettingsPanelTest.fakeKey("AQ."));
+    assert.equal(provider?.name, "Google AI Studio");
     assert.equal(provider.model, "models/gemini-3.8-flash");
   }
 
@@ -125,5 +133,6 @@ test("an Otari EU key fills in the EU gateway", SettingsPanelTest.testEuOtariKey
 test("the panel shows one Otari button", SettingsPanelTest.testOneOtariButton);
 test("a self-hosted Otari key matches no provider", SettingsPanelTest.testSelfHostedOtariKey);
 test("a Google AI Studio key fills in Gemini under the name Google's model list uses", SettingsPanelTest.testGoogleKey);
+test("an AQ. key fills in Google AI Studio", SettingsPanelTest.testNewGoogleKey);
 test("an OpenRouter key fills in OpenRouter", SettingsPanelTest.testOpenRouterKey);
 test("the other providers still match their keys", SettingsPanelTest.testOtherProviders);
