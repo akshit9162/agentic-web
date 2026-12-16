@@ -199,13 +199,21 @@ removes the check.
   `kind` (`"network"` or `"mcp"`), `phase` (for MCP, `"discover"` or `"call"`),
   `peerOrigin`, `url` and `requestText`. A refusal shows no card, and the partner's
   origin is never contacted. The agent is told a check refused the call, and the trace
-  gets a `check_refused` note with the reason.
+  gets a `check_refused` note with the reason. `peerOrigin` is the host and port with no
+  scheme, such as `partner.example:8443`. To compare with a list of origins, use
+  `new URL(info.url).origin`.
 - `beforeAction(items)` runs before a website action's confirmation, with the same items
   the dialog shows. A refusal starts no action and shows no dialog; each action gets a
-  receipt with status `"refused"`.
+  receipt with status `"refused"`, and the trace gets a `check_refused` note with the
+  action names and the reason.
 - `afterAction(items, receipts)` runs after the actions ran, with their receipts. It
-  cannot change them, and its errors are ignored. It does not run when the visitor
-  declines the dialog.
+  cannot change them, and its errors are ignored: every other check's `afterAction` still
+  runs. It does not run when the visitor declines the dialog.
+
+Checks cover what this page's own engine starts. An action another site calls through the
+action bridge runs in the bridge window with its own registry, so these checks do not see
+it. Checks are also no defence against other scripts on the same page, which can remove
+them.
 
 Runtime stops are already events on `engine.trace` (listen for `"event"`): a call over
 the composition budget is a `composition_limit` note, a partner already in the call chain

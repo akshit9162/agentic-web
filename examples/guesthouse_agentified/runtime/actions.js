@@ -103,8 +103,16 @@ export async function runChecks(checks, hook, ...args) {
   return "";
 }
 
+// Run every check's afterAction. One check's error never stops the next check.
+export async function notifyChecks(checks, ...args) {
+  for (const check of checks || []) {
+    if (typeof check?.afterAction !== "function") continue;
+    try { await check.afterAction(...args); } catch { /* afterAction cannot refuse */ }
+  }
+}
+
 export class ActionRegistry {
-  constructor({ checks = [] } = {}) { this.entries = new Map(); this.sequence = 0; this.discoveryIssues = []; this.checks = checks; }
+  constructor({ checks = [], onRefused = () => {} } = {}) { this.entries = new Map(); this.sequence = 0; this.discoveryIssues = []; this.checks = checks; this.onRefused = onRefused; }
   register(scope, definition, execute = definition.execute) {
     const { name, description, inputSchema, outputSchema, effect = "write", availability = "local-only", callerOrigins = [], timeoutMs = 180000, confirmsInWindow = false, slyData } = cloneData(definition);
     if (!/^[A-Za-z][\w-]{0,79}$/.test(name || "") || !description || typeof execute !== "function") throw new Error("Action requires name, description and execute function.");
@@ -175,7 +183,10 @@ export class ActionRegistry {
     const items = () => plan.map(({ entry, args }) => ({ action: entry.name, description: entry.description, origin: new URL(entry.base).origin, effect: entry.effect, arguments: cloneData(args) }));
     // A site's checks see the same payload as the dialog, before it. A refusal starts nothing.
     const refusal = await runChecks(this.checks, "beforeAction", items());
-    if (refusal) return plan.map(({ entry }) => ({ action: entry.ref, status: "refused", error: refusal }));
+    if (refusal) {
+      this.onRefused(items(), refusal);
+      return plan.map(({ entry }) => ({ action: entry.ref, status: "refused", error: refusal }));
+    }
     // Confirm the immutable complete payload before any action begins.
     if (!await confirm(items())) return null;
     const receipts = [];
@@ -208,7 +219,7 @@ export class ActionRegistry {
       } finally { clearTimeout(timer); }
     }
     // afterAction reads the outcome. It cannot change it, so its errors are ignored.
-    await runChecks(this.checks, "afterAction", items(), cloneData(receipts));
+    await notifyChecks(this.checks, items(), cloneData(receipts));
     return receipts;
   }
 }

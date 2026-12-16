@@ -218,6 +218,42 @@ class CheckTest {
   }
 
   /**
+   * An afterAction that throws does not stop the next check's afterAction.
+   */
+  static async testAfterActionErrorDoesNotStopTheNextCheck() {
+    const seen = [];
+    const {registry, plan} = CheckTest.booking([
+      {afterAction: () => { throw new Error("ignored"); }},
+      {afterAction: async () => { throw new Error("ignored too"); }},
+      {afterAction: (items, receipts) => seen.push(receipts)},
+    ]);
+    const receipts = await registry.execute(plan, async () => true, "turn-1");
+    assert.deepEqual(seen, [receipts]);
+  }
+
+  /**
+   * The engine's trace names the actions a beforeAction check refused, and why.
+   */
+  static async testActionRefusalIsInTheTrace() {
+    const engine = new Engine({originUrl: FakeSites.CALLER, byokKey: FakeSites.KEY});
+    engine.addCheck({beforeAction() { throw new Error("bookings need a human here"); }});
+    engine.actions.register({base: FakeSites.CALLER, network: "caller_net"}, {
+      name: "place_booking",
+      description: "Book a trip.",
+      effect: "irreversible",
+      inputSchema: {type: "object", properties: {}, additionalProperties: false},
+      execute: () => ({}),
+    });
+    const ref = [...engine.actions.entries.keys()][0];
+    const plan = engine.actions.prepare({kind: "action", action: ref, arguments: {}});
+    await engine.actions.execute(plan, async () => true, "turn-1");
+    const refused = engine.trace.export().events.filter((event) => event.kind === "check_refused");
+    assert.equal(refused.length, 1);
+    assert.deepEqual(refused[0].actions, ["place_booking"]);
+    assert.equal(refused[0].reason, "bookings need a human here");
+  }
+
+  /**
    * When the visitor declines the dialog, afterAction does not run.
    */
   static async testNoAfterActionWhenDeclined() {
@@ -235,4 +271,6 @@ test("beforePeer runs even after the visitor chose always", CheckTest.testChecks
 test("the function addCheck returns removes the check", CheckTest.testRemoveCheck);
 test("a beforeAction refusal starts nothing and skips the dialog", CheckTest.testActionRefusal);
 test("afterAction reads the receipts and cannot change them", CheckTest.testAfterActionReadsReceipts);
+test("an afterAction error does not stop the next check", CheckTest.testAfterActionErrorDoesNotStopTheNextCheck);
+test("a beforeAction refusal is in the trace", CheckTest.testActionRefusalIsInTheTrace);
 test("afterAction does not run when the visitor declines", CheckTest.testNoAfterActionWhenDeclined);

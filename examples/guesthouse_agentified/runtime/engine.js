@@ -131,7 +131,10 @@ export class Engine {
     this.runtimeAllowedPeers = new Set(); // user-entered, validated link origins
     this.streamSequence = 0;
     this.checks = []; // safety checks a site adds with addCheck()
-    this.actions = new ActionRegistry({ checks: this.checks });
+    this.actions = new ActionRegistry({
+      checks: this.checks,
+      onRefused: (items, reason) => this.trace.note("check_refused", { actions: items.map(i => i.action), reason }),
+    });
     this.actionPresentations = new Map();
     this.actionSubmissions = new Map();
     this.onActionConfirm = async () => false;
@@ -165,10 +168,12 @@ export class Engine {
    * - beforePeer(info): before the consent card for a partner network or MCP service
    *   on another origin, and before that origin is contacted. info has kind ("network"
    *   or "mcp"), phase (MCP: "discover" or "call"), peerOrigin, url and requestText.
-   *   A refusal means the origin is never contacted.
+   *   peerOrigin is the host and port without a scheme, so compare an allowlist of
+   *   origins with new URL(info.url).origin. A refusal means the origin is never contacted.
    * - beforeAction(items): before a website action's confirmation, with the items the
    *   dialog shows. A refusal starts no action; each gets a "refused" receipt.
-   * - afterAction(items, receipts): after the actions ran. Its errors are ignored.
+   * - afterAction(items, receipts): after the actions ran. Its errors are ignored, and
+   *   the next check still runs.
    * Checks run in the order added. Returns a function that removes the check.
    */
   addCheck(check) {
