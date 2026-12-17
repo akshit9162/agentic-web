@@ -30,11 +30,21 @@ export function argsToText(args) {
 // The argument argsToText reads as an agent's request, in the order it looks for them.
 const REQUEST_KEYS = ["request", "input", "input_string"];
 
-// neuro-san's ArgumentAssigner: one argument's value as the sentence states it.
+// JSON as Python's json.dumps writes it, with a space after each comma and colon.
+function pythonJson(value) {
+  if (Array.isArray(value)) return `[${value.map(pythonJson).join(", ")}]`;
+  if (value && typeof value === "object") return `{${Object.entries(value).map(([k, v]) => `${JSON.stringify(k)}: ${pythonJson(v)}`).join(", ")}}`;
+  return JSON.stringify(value);
+}
+
+// neuro-san's ArgumentAssigner: one argument's value as the sentence states it. The value's
+// own shape decides, not the declared type, so a lone string sent for a list, or a number
+// sent for an object, is written as it is instead of failing. As there, a list's items and
+// a value with no declared type are written plainly, and only a declared string is quoted.
 function argumentValueText(value, type) {
-  if (type === "object" || (value && typeof value === "object" && !Array.isArray(value))) return JSON.stringify(value).slice(1, -1);
-  if (type === "array" || Array.isArray(value)) return value.map((item) => argumentValueText(item)).join(", ");
-  if (type === "string" || typeof value === "string") return `'${value}'`;
+  if (Array.isArray(value)) return value.map((item) => argumentValueText(item)).join(", ");
+  if (value && typeof value === "object") return pythonJson(value).slice(1, -1);
+  if (type === "string") return `'${value}'`;
   return String(value);
 }
 

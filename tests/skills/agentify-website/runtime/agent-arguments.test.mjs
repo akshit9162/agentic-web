@@ -78,7 +78,18 @@ class AgentArgumentsTest {
       regions: ["EU", "UK"],
       filters: { stars: 4 },
     });
-    assert.equal(text, "Compare hotel prices.\nThe priority is 'cheapest'.\nThe regions are 'EU', 'UK'.\nThe filters is \"stars\":4.");
+    assert.equal(text, "Compare hotel prices.\nThe priority is 'cheapest'.\nThe regions are EU, UK.\nThe filters is \"stars\": 4.");
+  }
+
+  /**
+   * A value of another shape than its declared type is written as it is: a lone string for
+   * a list does not stop the call, and a number for an object is not cut short.
+   */
+  static async testValueShapeWins() {
+    const text = await AgentArgumentsTest.deskInput({ request: "Compare hotel prices.", regions: "EU", filters: 120 });
+    assert.equal(text, "Compare hotel prices.\nThe regions are EU.\nThe filters is 120.");
+    assert.equal(agentRequestText({ request: "Go.", filters: true }, AgentArgumentsTest.PROPERTIES), "Go.\nThe filters is true.");
+    assert.equal(agentRequestText({ request: "Go.", filters: { a: [1, 2], b: { c: "d" } } }, AgentArgumentsTest.PROPERTIES), "Go.\nThe filters is \"a\": [1, 2], \"b\": {\"c\": \"d\"}.");
   }
 
   /**
@@ -101,5 +112,6 @@ class AgentArgumentsTest {
 
 test("an agent called with only a request gets the request text", AgentArgumentsTest.testRequestOnly);
 test("an agent gets each other argument its function declares", AgentArgumentsTest.testOtherArguments);
+test("a value's own shape decides how it is written", AgentArgumentsTest.testValueShapeWins);
 test("undeclared and null arguments are left out", AgentArgumentsTest.testUndeclaredAndNull);
 test("arguments with no request text arrive as JSON", AgentArgumentsTest.testNoRequestText);
