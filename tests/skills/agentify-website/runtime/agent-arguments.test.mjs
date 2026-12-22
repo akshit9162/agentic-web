@@ -100,6 +100,10 @@ class AgentArgumentsTest {
     assert.equal(text, "Go.");
     // With no declared properties, every argument is passed, as neuro-san does.
     assert.equal(agentRequestText({ request: "Go.", made_up: 3 }, undefined), "Go.\nThe made_up is 3.");
+    // Names that exist on every object are still undeclared.
+    assert.equal(agentRequestText({ request: "Go.", toString: "x", constructor: "y" }, AgentArgumentsTest.PROPERTIES), "Go.");
+    // An empty properties object declares nothing, as in Python where {} is falsy.
+    assert.equal(agentRequestText({ request: "Go.", made_up: 3 }, {}), "Go.\nThe made_up is 3.");
   }
 
   /**

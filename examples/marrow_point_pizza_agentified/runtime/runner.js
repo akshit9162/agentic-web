@@ -69,7 +69,7 @@ export function agentRequestText(args, properties) {
   const sentences = [];
   for (const [name, value] of Object.entries(args)) {
     if (name === used || value == null) continue;
-    if (properties && !properties[name]) continue;
+    if (properties && Object.keys(properties).length && !Object.hasOwn(properties, name)) continue;
     const type = properties?.[name]?.type;
     const verb = type === "array" || Array.isArray(value) ? "are" : "is";
     sentences.push(`The ${name} ${verb} ${argumentValueText(value, type)}.`);
