@@ -172,6 +172,29 @@ class TestBridgeScan {
   }
 
   /**
+   * Minified pages and scripts lead to the same scripts: a src with no quotes, and an
+   * import or export with no space before its braces or "*".
+   */
+  static async testMinifiedBridgeAnswers() {
+    const transport = `const protocol = "${BridgeScan.PROTOCOL}";`;
+    assert.equal(await TestBridgeScan.scan({
+      "/bridge/action-bridge.html": "<script type=module src=../runtime/action-bridge.js></script>",
+      "/runtime/action-bridge.js": "import { serveActionBridge } from \"./action-transport.js\";",
+      "/runtime/action-transport.js": transport,
+    }), "yes");
+    for (const script of ["import{s as e}from\"./chunk.js\";e();", "import*as e from\"./chunk.js\";e.s();", "export{s}from\"./chunk.js\";"]) {
+      assert.equal(await TestBridgeScan.scan({
+        "/bridge/action-bridge.html": TestBridgeScan.PAGE,
+        "/runtime/action-bridge.js": script,
+        "/runtime/chunk.js": transport,
+      }), "yes", script);
+    }
+    assert.equal(await TestBridgeScan.scan({
+      "/bridge/action-bridge.html": "<script type=\"module\">import{setup}from\"https://cdn.example/bridge.js\";setup()</script>",
+    }), "unknown");
+  }
+
+  /**
    * A site with the template's bridge gets no bridge warning.
    */
   static async testGoodBridgeHasNoWarning() {
@@ -298,6 +321,7 @@ test("the scan looks for the protocol name the runtime uses", TestBridgeScan.tes
 test("the template's bridge answers", TestBridgeScan.testTemplateBridgeAnswers);
 test("a bridge with its own message names does not answer", TestBridgeScan.testOwnProtocolDoesNotAnswer);
 test("scripts the scan cannot read leave the answer unknown", TestBridgeScan.testUnreadScriptsAreUnknown);
+test("a minified bridge page or script leads to what it loads", TestBridgeScan.testMinifiedBridgeAnswers);
 test("a site with the template's bridge gets no bridge warning", TestBridgeScan.testGoodBridgeHasNoWarning);
 test("a silent, missing or foreign bridge warns under runtime.reference and keeps the result", TestBridgeScan.testSilentBridgeWarns);
 test("actions without version 1 get no bridge check", TestBridgeScan.testOtherActionsAreSkipped);

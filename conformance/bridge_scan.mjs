@@ -31,18 +31,18 @@ export class BridgeScan {
   /**
    * Finds a script element's src.
    */
-  static SCRIPT_SRC = /<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi;
+  static SCRIPT_SRC = /<script\b[^>]*\bsrc\s*=\s*(?:["']([^"']+)["']|([^\s"'=<>`]+))/gi;
 
   /**
    * Finds a relative static import or re-export, such as import { a } from "./a.js".
    */
-  static RELATIVE_IMPORT = /\b(?:import|export)\s[^"'`;]*?\bfrom\s*["'`](\.{1,2}\/[^"'`]+)["'`]|\bimport\s*["'`](\.{1,2}\/[^"'`]+)["'`]/g;
+  static RELATIVE_IMPORT = /\b(?:import|export)(?=[\s{*])[^"'`;]*?\bfrom\s*["'`](\.{1,2}\/[^"'`]+)["'`]|\bimport\s*["'`](\.{1,2}\/[^"'`]+)["'`]/g;
 
   /**
    * Finds a module reference the scan does not follow: a package name, a full URL, or
    * import().
    */
-  static UNFOLLOWED = /\b(?:import|export)\s[^"'`;]*?\bfrom\s*["'`](?!\.{1,2}\/)|\bimport\s*["'`](?!\.{1,2}\/)|\bimport\s*\(/;
+  static UNFOLLOWED = /\b(?:import|export)(?=[\s{*])[^"'`;]*?\bfrom\s*["'`](?!\.{1,2}\/)|\bimport\s*["'`](?!\.{1,2}\/)|\bimport\s*\(/;
 
   /**
    * Scan a bridge page and the scripts it loads.
@@ -64,7 +64,7 @@ export class BridgeScan {
     let unread = BridgeScan.UNFOLLOWED.test(page.text);
     let next = [];
     for (const match of page.text.matchAll(BridgeScan.SCRIPT_SRC)) {
-      next.push(BridgeScan.resolve(match[1], page.url));
+      next.push(BridgeScan.resolve(match[1] ?? match[2], page.url));
     }
     next.push(...BridgeScan.imports(page.text, page.url));
     const seen = new Set();
